@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "ticketId": "TK-504",
+  "intent": "return",
+  "status": "needs_information",
+  "reason": "order_unavailable",
+  "policyId": null,
+  "summary": "The selected order is unavailable for this request. Please select an order from your account."
+}

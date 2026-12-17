@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "ticketId": "TK-503",
+  "intent": "damaged",
+  "status": "manual_review",
+  "reason": "damage_or_wrong_item",
+  "policyId": null,
+  "summary": "A support specialist should review the damage, defect or wrong-item claim."
+}
