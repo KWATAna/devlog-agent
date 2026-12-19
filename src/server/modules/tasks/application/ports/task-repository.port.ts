@@ -10,6 +10,7 @@ export interface TaskRepository {
   list(query: TaskListQuery): Promise<Task[]>;
   findById(id: string): Promise<Task | null>;
   listChildren(parentId: string): Promise<Task[]>;
+  listChildrenForAgent(parentId: string, limit: number): Promise<{tasks: Task[]; total: number}>;
   listUnfinishedForAgent(limit: number): Promise<{tasks: Task[]; total: number}>;
   insert(task: Task): Promise<Task>;
   update(id: string, patch: TaskPatch, updatedAt: Date): Promise<Task | null>;
