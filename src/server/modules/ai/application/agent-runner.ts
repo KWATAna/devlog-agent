@@ -87,7 +87,7 @@ export async function runAgent<T>(input: {
           return {value,providerState};
         } catch (error) {
           signal.throwIfAborted();
-          if (error instanceof AppError) throw error;
+          if (!(error instanceof InvalidAgentOutput)) throw error;
           if (repairs++ > 0) throw new AppError('INVALID_AI_OUTPUT','The AI returned an unusable result. Try again.');
           repairMessage = 'The prior result was invalid. Read the required task data and return a corrected structured result.';
         }

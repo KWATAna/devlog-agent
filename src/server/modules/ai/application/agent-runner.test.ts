@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { runAgent } from './agent-runner';
+import { InvalidAgentOutput, runAgent } from './agent-runner';
 import type { ExecutableTool, LlmPort, LlmTurn, ToolCall } from './ports/llm.port';
 
 const tool: ExecutableTool = {
@@ -16,7 +16,7 @@ const final = (value: unknown): LlmTurn => ({kind:'final',value,providerState:[]
 function run(llm: LlmPort, options: {tools?: ExecutableTool[]; signal?: AbortSignal} = {}) {
   return runAgent({llm,instructions:'Read',userInput:'start',tools:[tool],outputSchema:{},
     async validateFinal(value) {
-      if (value !== 'valid') throw new Error('Expected valid');
+      if (value !== 'valid') throw new InvalidAgentOutput();
       return value;
     },...options});
 }
