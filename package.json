@@ -14,7 +14,13 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --project unit-node --project unit-dom",
     "test:integration": "vitest run --project integration",
-    "test:coverage": "vitest run --project unit-node --project unit-dom --project integration --coverage"
+    "test:coverage": "vitest run --project unit-node --project unit-dom --project integration --coverage",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:studio": "drizzle-kit studio",
+    "predev": "npm run db:migrate",
+    "prestart": "npm run db:migrate"
   },
   "dependencies": {
     "@next/env": "16.4.6",
