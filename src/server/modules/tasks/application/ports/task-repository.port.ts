@@ -7,7 +7,8 @@ export interface SubtaskBatch {
   children: Task[];
 }
 export interface TaskRepository {
-  list(query: TaskListQuery): Promise<Task[]>;
+  list(query: TaskListQuery, page?: {limit:number;offset:number}): Promise<Task[]>;
+  listRecentByStatus(status:'done'|'in-progress',limit:number): Promise<Task[]>;
   findById(id: string): Promise<Task | null>;
   listChildren(parentId: string): Promise<Task[]>;
   listChildrenForAgent(parentId: string, limit: number): Promise<{tasks: Task[]; total: number}>;

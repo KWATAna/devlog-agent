@@ -1,14 +1,16 @@
 :root {
   color-scheme: dark;
   --background: #151619;
-  --surface: #1d1f23;
-  --surface-hover: #24262c;
-  --text: #e9ebef;
-  --muted: #a9adb8;
+  --foreground: #e9ebef;
+  --card: #1d1f23;
+  --primary: #969eff;
+  --primary-foreground: #14162c;
+  --secondary: #30323a;
+  --muted-foreground: #a9adb8;
+  --accent: #24262c;
+  --accent-foreground: #b1b6ff;
+  --destructive: #a33e50;
   --border: #34363e;
-  --control-border: #51535d;
-  --accent: #969eff;
-  --accent-hover: #b1b6ff;
+  --input: #51535d;
   --selected: #2c2d43;
-  --radius: 10px;
 }

@@ -75,6 +75,15 @@ describe('task requests', () => {
     }).success).toBe(false);
   });
 
+  it('normalizes search text and validates scope', () => {
+    expect(TaskListQuerySchema.parse({ q: '  CSV headers  ', scope: 'all' })).toMatchObject({
+      q: 'CSV headers', scope: 'all',
+    });
+    expect(TaskListQuerySchema.parse({ q: '  ' }).q).toBeUndefined();
+    expect(TaskListQuerySchema.safeParse({ q: 'a'.repeat(201) }).success).toBe(false);
+    expect(TaskListQuerySchema.safeParse({ scope: 'children' }).success).toBe(false);
+  });
+
   it('validates_list_query', () => {
     expect(TaskListQuerySchema.parse({})).toEqual({ sort: 'createdAt', order: 'desc' });
 

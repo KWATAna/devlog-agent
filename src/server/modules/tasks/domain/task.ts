@@ -17,6 +17,8 @@ export type TaskDraft = Pick<Task, 'title'> & Partial<Pick<Task, 'description' |
 export type TaskPatch = Partial<TaskDraft>;
 
 export interface TaskListQuery {
+  scope?: 'roots' | 'all';
+  q?: string;
   status?: TaskStatus;
   sort: 'priority' | 'createdAt';
   order: 'asc' | 'desc';

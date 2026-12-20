@@ -8,7 +8,7 @@ test('E05 missing credentials show a configuration error and leave CRUD availabl
   await dialog.getByLabel('Title').fill('Keep CRUD available');
   await dialog.getByRole('button',{name:'Save task'}).click();
   await page.getByRole('button',{name:'Plan my day',exact:true}).click();
-  const response = page.waitForResponse(value => value.url().endsWith('/api/ai/prioritize'));
+  const response = page.waitForResponse(value => value.request().method() === 'POST' && value.url().endsWith('/api/ai/prioritize'));
   await page.getByRole('button',{name:'Recommend next tasks'}).click();
   expect((await response).status()).toBe(503);
   await expect(page.getByRole('complementary',{name:'AI workspace'}).getByRole('alert')).toContainText('OPENAI_API_KEY');

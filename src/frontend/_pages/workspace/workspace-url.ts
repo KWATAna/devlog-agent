@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { TaskIdSchema, TaskListQuerySchema } from '@/contracts/tasks';
+import { TaskIdSchema, TaskListQuerySchema, TaskSearchSchema } from '@/contracts/tasks';
 import { RunIdSchema } from '@/contracts/ai';
 
 const EVENT = 'devlog-workspace-url';
@@ -22,8 +22,14 @@ export function useWorkspaceUrl() {
     sort:params.get('sort') ?? undefined,
     order:params.get('order') ?? undefined,
   });
+  const tab = params.get('aiTab');
+  const aiTab: 'plan' | 'breakdown' | 'status' | 'notes' | null = tab === 'plan' || tab === 'breakdown' || tab === 'status' || tab === 'notes' ? tab : null;
   return {
-    query:query.success ? query.data : TaskListQuerySchema.parse({}),
+    aiTab,
+    query:{
+      ...(query.success ? query.data : TaskListQuerySchema.parse({})),
+      q:TaskSearchSchema.safeParse(params.get('q')).data,
+    },
     taskId:TaskIdSchema.safeParse(params.get('taskId')).data ?? null,
     aiRunId:RunIdSchema.safeParse(params.get('aiRunId')).data ?? null,
   };

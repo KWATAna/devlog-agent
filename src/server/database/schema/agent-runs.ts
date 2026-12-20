@@ -6,7 +6,7 @@ import type { JsonValue } from '@/server/modules/ai/application/ports/llm.port';
 
 export const agentRuns = sqliteTable('agent_runs', {
   id: text().primaryKey(),
-  kind: text({enum:['prioritize','decompose']}).notNull(),
+  kind: text({enum:['prioritize','decompose','status-update']}).notNull(),
   taskId: text('task_id'),
   taskUpdatedAt: integer('task_updated_at', {mode:'timestamp_ms'}),
   status: text({enum:['running','awaiting_input','completed','failed']}).notNull(),
@@ -18,6 +18,6 @@ export const agentRuns = sqliteTable('agent_runs', {
   createdAt: integer('created_at', {mode:'timestamp_ms'}).notNull(),
   updatedAt: integer('updated_at', {mode:'timestamp_ms'}).notNull(),
 }, t => [
-  check('agent_run_kind', sql`${t.kind} IN ('prioritize','decompose')`),
+  check('agent_run_kind', sql`${t.kind} IN ('prioritize','decompose','status-update')`),
   check('agent_run_status', sql`${t.status} IN ('running','awaiting_input','completed','failed')`),
 ]);

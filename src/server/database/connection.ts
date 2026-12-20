@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { planDate } from '../modules/ai/domain/plan-date';
 import * as schema from './schema';
 
 export function openDatabase(path: string) {
@@ -22,5 +23,7 @@ export function openDatabase(path: string) {
 export type DatabaseHandle = ReturnType<typeof openDatabase>;
 
 export function applyMigrations(handle: DatabaseHandle, folder = resolve('drizzle')) {
+  // Migration 0002 assigns historical runs to the same calendar days as new plans.
+  handle.sqlite.function('devlog_plan_date',(timestamp:number) => planDate(new Date(timestamp)));
   migrate(handle.db, {migrationsFolder: folder});
 }

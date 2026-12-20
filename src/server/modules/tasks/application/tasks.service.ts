@@ -19,11 +19,19 @@ export function createTasksService({repository,clock,idGenerator}: {
   }
   return {
     list: (query: TaskListQuery) => repository.list(query),
+    async listPage(query: TaskListQuery, page: {limit:number;offset:number}) {
+      const rows = await repository.list(query,{...page,limit:page.limit+1});
+      return {
+        tasks:rows.slice(0,page.limit),
+        nextOffset:rows.length > page.limit ? page.offset+page.limit : null,
+      };
+    },
     async get(id: string) {
       const task = await find(id);
       return {task, children: await repository.listChildren(id)};
     },
     find,
+    listRecentByStatus:(status:'done'|'in-progress',limit:number) => repository.listRecentByStatus(status,limit),
     listUnfinishedForAgent: (limit: number) => repository.listUnfinishedForAgent(limit),
     listChildrenForAgent: (id: string, limit: number) => repository.listChildrenForAgent(id,limit),
     async create(draft: TaskDraft) {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TaskListResponseSchema, TaskMutationResponseSchema, type CreateSubtasksRequest, type CreateTaskInput, type UpdateTaskRequest } from '@/contracts/tasks';
+import { TaskListResponseSchema, TaskMutationResponseSchema, type CreateSubtasksRequest, type CreateTaskInput, type TaskDetailResponse, type UpdateTaskRequest } from '@/contracts/tasks';
 import { taskKeys } from '@/frontend/entities/task';
 import { apiRequest, jsonRequest } from '@/frontend/shared/api/http-client';
 
@@ -22,10 +22,13 @@ export function useTaskMutations() {
   });
   const remove = useMutation({
     mutationFn:({id}:{id:string;parentId:string | null}) => apiRequest<void>('/api/tasks/'+id,{method:'DELETE'}),
-    onSuccess:(_data,{id,parentId}) => {
-      query.removeQueries({queryKey:taskKeys.detail(id)});
-      return refresh([parentId]);
-    },
+    onSuccess:(_data,{id,parentId}) => Promise.all([
+      refresh([id,parentId]),
+      query.invalidateQueries({
+        queryKey:taskKeys.details,
+        predicate:entry => (entry.state.data as TaskDetailResponse | undefined)?.task.parentId === id,
+      }),
+    ]),
   });
   const createSubtasks = useMutation({
     mutationFn:({parentId,body}:{parentId:string;body:CreateSubtasksRequest}) =>

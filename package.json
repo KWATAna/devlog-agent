@@ -23,18 +23,25 @@
     "prestart": "npm run db:migrate -- --production",
     "test:e2e": "playwright test",
     "pretest:e2e": "npm run build",
-    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:coverage && npm run test:e2e"
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:coverage && npm run test:e2e",
+    "slack:publish-status": "tsx scripts/publish-status-update.ts"
   },
   "dependencies": {
     "@next/env": "16.4.6",
     "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-virtual": "3.14.31",
     "better-sqlite3": "13.2.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "drizzle-orm": "0.45.4",
+    "lucide-react": "1.85.0",
     "next": "16.4.6",
     "openai": "7.66.0",
+    "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "tailwind-merge": "3.7.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

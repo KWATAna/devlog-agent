@@ -1,4 +1,7 @@
-import { ContinueAgentSchema, DecomposeSchema, PrioritizeSchema, RunIdSchema, type AgentRunResponse } from '@/contracts/ai';
+import { draftVersion } from '@/server/modules/ai/application/workflows/status-update/slack-delivery';
+import { planDate } from '@/server/modules/ai/domain/plan-date';
+import { ContinueAgentSchema, DecomposeSchema, PrioritizeSchema, StatusUpdateRequestSchema, RunIdSchema, type AgentRunResponse } from '@/contracts/ai';
+import { formatStatusUpdate } from '@/contracts/status-update';
 import type { AiService } from '@/server/modules/ai/application/ai.service';
 import type { AgentRun } from '@/server/modules/ai/domain/agent-run';
 import { handle } from './error-response';
@@ -15,6 +18,10 @@ function runResponse(run: AgentRun): AgentRunResponse {
       : 'The AI run could not finish. Start again.';
     return {...base,kind,taskId,status,error:{code,message}};
   }
+  if (kind === 'status-update' && status === 'completed' && result && ('message' in result || 'done' in result)) {
+    return {...base,kind,status,taskId:null,result};
+  }
+  if (kind === 'status-update' && status === 'running') return {...base,kind,status,taskId:null};
   if (kind === 'prioritize' && status === 'running') return {...base,kind,status,taskId:null};
   if (kind === 'decompose' && taskId && status === 'running') return {...base,kind,status,taskId};
   if (kind === 'prioritize' && status === 'completed' && result && 'recommendations' in result) {
@@ -27,8 +34,23 @@ function runResponse(run: AgentRun): AgentRunResponse {
   throw new Error('Invalid persisted AI run.');
 }
 
+function statusResponse(draft: Awaited<ReturnType<AiService['latestStatusUpdate']>>) {
+  if (!draft || !('sections' in draft)) return freshJson(draft);
+  const {planDate:date,...data} = draft;
+  return freshJson({
+    ...data,message:formatStatusUpdate(data.sections),
+    draftVersion:planDate(new Date(draft.generatedAt)) === date ? draftVersion(draft) : undefined,
+  });
+}
+
 export function createAiHandlers(service: AiService) {
   return {
+    latestStatusUpdate:() => handle(async () => statusResponse(await service.latestStatusUpdate())),
+    statusUpdate:(request: Request) => handle(async () => {
+      await parseBody(StatusUpdateRequestSchema,request);
+      return statusResponse(await service.statusUpdate(request.signal));
+    }),
+    dailyPlans: () => handle(async () => freshJson(await service.dailyPlans())),
     prioritize: (request: Request) => handle(async () => {
       await parseBody(PrioritizeSchema,request);
       return freshJson(await service.prioritize(request.signal));

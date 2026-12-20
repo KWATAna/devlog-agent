@@ -23,10 +23,22 @@ export const UpdateTaskSchema = z.strictObject(taskFields).partial().refine(
   'Provide at least one task field to update.',
 );
 
+export const MAX_TASK_SEARCH_LENGTH = 200;
+export const TaskSearchSchema = z.string().trim().max(MAX_TASK_SEARCH_LENGTH).transform(value => value || undefined);
+
 export const TaskListQuerySchema = z.strictObject({
+  scope: z.enum(['roots','all']).optional(),
+  q: TaskSearchSchema.optional(),
   status: TaskStatusSchema.optional(),
   sort: z.enum(['priority', 'createdAt']).default('createdAt'),
   order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const TaskPageQuerySchema = TaskListQuerySchema.extend({
+  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(100)).optional(),
+  offset: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().nonnegative()).optional(),
+}).refine(query => query.offset === undefined || query.limit !== undefined, {
+  path:['offset'],message:'Set a page limit when using an offset.',
 });
 
 export const SubtaskDraftSchema = z.strictObject({
@@ -52,6 +64,7 @@ export const TaskResponseSchema = z.strictObject({
 });
 
 export const TaskListResponseSchema = z.strictObject({ tasks: z.array(TaskResponseSchema) });
+export const TaskPageResponseSchema = TaskListResponseSchema.extend({nextOffset:z.int().nonnegative().nullable()});
 export const TaskMutationResponseSchema = z.strictObject({ task: TaskResponseSchema });
 export const TaskDetailResponseSchema = z.strictObject({
   task: TaskResponseSchema,

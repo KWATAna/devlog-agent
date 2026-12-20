@@ -19,6 +19,35 @@ async function startFixture() {
     const latest = request.input[index];
     const user = latest && 'content' in latest && typeof latest.content === 'string' ? latest.content : '';
     const outputs = request.input.slice(index+1).filter(item => item.type === 'function_call_output');
+    if (request.tools?.some(tool => tool.type === 'function' && tool.name === 'searchTasks')) {
+      if (user.includes('баг в авторизації')) {
+        if (!outputs.length) return {output:[functionCall('searchTasks','login',{query:'авторизація',offset:0})]};
+        return {output:[finalMessage({suggestions:[{
+          kind:'create_task',taskId:null,title:'Виправити баг в авторизації',
+          quote:'треба буде створити задачу під це',scope:'full',priority:'low',
+        }]})]};
+      }
+      if (!outputs.length) return {output:[
+        functionCall('searchTasks','author',{query:'author search',offset:0}),
+        functionCall('searchTasks','csv',{query:'CSV import',offset:0}),
+      ]};
+      function firstFound(callId: string) {
+        const output = outputs.find(item => item.call_id === callId);
+        const page = JSON.parse(String(output?.output)) as {tasks:{id:string}[]};
+        return page.tasks[0].id;
+      }
+      return {output:[finalMessage({suggestions:[
+        {kind:'mark_done',taskId:firstFound('author'),title:null,quote:'Author search is done.',scope:'full'},
+        {kind:'create_subtask',taskId:firstFound('csv'),title:'Prevent duplicate books',quote:'Importing the same CSV twice creates duplicate books.',scope:'full'},
+      ]})]};
+    }
+    if (request.tools?.some(tool => tool.type === 'function' && tool.name === 'readStatusContext')) {
+      if (!outputs.length) return {output:[functionCall('readStatusContext','status',{})]};
+      const data = JSON.parse(String(outputs[0].output)) as Record<string,{id:string;title:string}[]>;
+      const result = Object.fromEntries(Object.entries(data).map(([key,rows]) =>
+        [key,rows.slice(0,3).map(row => row.id)]));
+      return {output:[finalMessage({result})]};
+    }
     if (request.tools?.some(tool => tool.type === 'function' && tool.name === 'listTasks')) {
       if (!outputs.length) return {output:[functionCall('listTasks','list',{})]};
       const value = JSON.parse(String(outputs[0].output)) as {tasks:{id:string;status:string}[]};

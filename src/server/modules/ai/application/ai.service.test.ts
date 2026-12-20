@@ -19,6 +19,7 @@ function setup() {
   const children = [task({id:randomUUID(),title:'Already planned',parentId:TASK_A.id})];
   const saved = new Map<string,AgentRun>();
   const runs: RunRepository = {
+    listDailyPlans:vi.fn(),latestStatusUpdate:vi.fn(),
     async insert(run) { saved.set(run.id,run); return run; },
     async findById(id) { return saved.get(id) ?? null; },
     async transition(run,patch) {
@@ -35,7 +36,7 @@ function setup() {
     return row;
   }
   const ai = createAiService({clock:{now:()=>NOW},idGenerator:{next:randomUUID},runs,llmFactory:() => ({next}),tasks:{
-    find,
+    find,listRecentByStatus:vi.fn(),
     async get(id) {return {task:await find(id),children};},
     async listChildrenForAgent() {return {tasks:children,total:children.length};},
     async listUnfinishedForAgent(limit) {

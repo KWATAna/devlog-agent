@@ -1,4 +1,6 @@
+import { DraftVersionSchema } from './slack-delivery';
 import { z } from 'zod';
+import { StatusSectionsSchema, StatusSnapshotSchema } from './status-update';
 import { ErrorDetailsSchema } from './errors';
 import { SubtaskDraftSchema, TaskIdSchema } from './tasks';
 
@@ -36,6 +38,16 @@ const prioritizationFields = {
 
 export const PrioritizationResultSchema = z.strictObject({ runId: RunIdSchema, ...prioritizationFields });
 
+const DailyPlanSchema = PrioritizationResultSchema.extend({date:z.iso.date(),generatedAt:z.iso.datetime()});
+export const DailyPlansSchema = z.strictObject({today:DailyPlanSchema.nullable(),yesterday:DailyPlanSchema.nullable()});
+export type DailyPlan = z.infer<typeof DailyPlanSchema>;
+
+export const StatusUpdateRequestSchema = z.strictObject({});
+const statusMessage = z.strictObject({message:z.string().min(1)});
+export const StatusUpdateSchema = statusMessage.extend({
+  generatedAt:z.iso.datetime(),runId:RunIdSchema,sections:StatusSectionsSchema.optional(),draftVersion:DraftVersionSchema.optional(),
+});
+
 const clarificationSchema = z.strictObject({
   type: z.literal('needs_clarification'),
   questions: z.array(z.strictObject({ id: z.uuid(), text: z.string().trim().min(1) })).min(1).max(3),
@@ -59,6 +71,8 @@ const decompositionRun = { ...runFields, kind: z.literal('decompose'), taskId: T
 
 export const AgentRunResponseSchema = z.union([
   z.strictObject({ ...prioritizationRun, status: z.literal('running') }),
+  z.strictObject({ ...runFields, kind:z.literal('status-update'),taskId:z.null(),status:z.literal('running') }),
+  z.strictObject({ ...runFields, kind:z.literal('status-update'),taskId:z.null(),status:z.literal('completed'),result:z.union([statusMessage,StatusSnapshotSchema]) }),
   z.strictObject({ ...decompositionRun, status: z.literal('running') }),
   z.strictObject({
     ...prioritizationRun,
@@ -77,7 +91,7 @@ export const AgentRunResponseSchema = z.union([
   }),
   z.strictObject({
     ...runFields,
-    kind: z.enum(['prioritize', 'decompose']),
+    kind: z.enum(['prioritize', 'decompose', 'status-update']),
     taskId: TaskIdSchema.nullable(),
     status: z.literal('failed'),
     error: ErrorDetailsSchema,

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body><QueryProvider>{children}</QueryProvider></body>
+    <html lang="en" className="dark">
+      <body className="min-w-0 bg-background font-sans text-sm leading-[1.45] text-foreground"><QueryProvider>{children}</QueryProvider></body>
     </html>
   );
 }

@@ -1,4 +1,4 @@
-import { CreateSubtasksSchema, CreateTaskSchema, TaskIdSchema, TaskListQuerySchema, UpdateTaskSchema } from '@/contracts/tasks';
+import { CreateSubtasksSchema, CreateTaskSchema, TaskIdSchema, TaskPageQuerySchema, UpdateTaskSchema } from '@/contracts/tasks';
 import type { TasksService } from '@/server/modules/tasks/application/tasks.service';
 import { handle } from './error-response';
 import { parse, parseBody, parseQuery } from './parse-request';
@@ -7,7 +7,12 @@ import { freshJson, taskResponse } from './task-response';
 export function createTasksHandlers(service: TasksService) {
   return {
     list: (request: Request) => handle(async () => {
-      const rows = await service.list(parse(TaskListQuerySchema,parseQuery(request)));
+      const {limit,offset = 0,...query} = parse(TaskPageQuerySchema,parseQuery(request));
+      if (limit !== undefined) {
+        const page = await service.listPage(query,{limit,offset});
+        return freshJson({tasks:page.tasks.map(taskResponse),nextOffset:page.nextOffset});
+      }
+      const rows = await service.list(query);
       return freshJson({tasks:rows.map(taskResponse)});
     }),
     create: (request: Request) => handle(async () => {

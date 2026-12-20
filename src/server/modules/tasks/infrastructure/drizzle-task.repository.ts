@@ -1,4 +1,5 @@
-import { and, asc, count, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { TASK_CODE_ID_LENGTH, TASK_CODE_PREFIX } from '@/contracts/task-code';
 import type { DatabaseHandle } from '@/server/database/connection';
 import { creationBatches, tasks } from '@/server/database/schema';
 import { AppError } from '@/server/core/errors';
@@ -8,17 +9,33 @@ import type { TaskRepository } from '../application/ports/task-repository.port';
 const priorityRank = sql<number>`CASE ${tasks.priority} WHEN 'high' THEN 3 WHEN 'medium' THEN 2 ELSE 1 END`;
 
 
-export function createTaskRepository({db}: DatabaseHandle): TaskRepository {
+export function createTaskRepository({db,sqlite}: DatabaseHandle): TaskRepository {
+  sqlite.function('normalize_task_search',{deterministic:true},(value: string) =>
+    value.normalize('NFC').toLowerCase().normalize('NFC'));
   const root = isNull(tasks.parentId);
   return {
-    async list(query) {
+    async list(query,page) {
       const direction = query.order === 'asc' ? asc : desc;
       const order = query.sort === 'priority'
         ? [direction(priorityRank), desc(tasks.createdAt), asc(tasks.id)]
         : [direction(tasks.createdAt), asc(tasks.id)];
-      return db.select().from(tasks)
-        .where(and(root, query.status === undefined ? undefined : eq(tasks.status,query.status)))
-        .orderBy(...order).all();
+      const q = query.q;
+      const displayKey = sql`${TASK_CODE_PREFIX} || substr(${tasks.id}, 1, ${TASK_CODE_ID_LENGTH})`;
+      const matches = q ? or(...[tasks.title,tasks.description,tasks.id,displayKey].map(field =>
+        sql`instr(normalize_task_search(${field}), normalize_task_search(${q})) > 0`,
+      )) : undefined;
+      const sorted = db.select().from(tasks)
+        .where(and(
+          query.scope === 'all' ? undefined : root,
+          query.status === undefined ? undefined : eq(tasks.status,query.status),
+          matches,
+        ))
+        .orderBy(...order);
+      return page ? sorted.limit(page.limit).offset(page.offset).all() : sorted.all();
+    },
+    async listRecentByStatus(status,limit) {
+      return db.select().from(tasks).where(eq(tasks.status,status))
+        .orderBy(desc(tasks.updatedAt),asc(tasks.id)).limit(limit).all();
     },
     async findById(id) {
       return db.select().from(tasks).where(eq(tasks.id,id)).get() ?? null;
