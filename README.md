@@ -1,6 +1,17 @@
 # DevLog
 
-DevLog is a local task tracker for engineering teams with an AI Workspace. Create tasks and subtasks, search by title, ID, or description, and filter by status. The AI workflows recommend what to work on, break down tasks, draft Slack updates, and turn meeting notes into proposed backlog changes.
+DevLog is a local task tracker for engineering teams with an AI Workspace. During sprint planning, a team lead often has to turn a vague ticket into reviewable work, check for existing subtasks, and resolve missing details. DevLog reads the task and its existing subtasks, asks targeted questions when needed, and drafts a breakdown for the lead to approve. A team evaluating it could compare time to a reviewable breakdown and the number of duplicate suggestions against its manual process.
+
+## Scope and business cases
+
+| Business case | What DevLog delivers |
+| --- | --- |
+| Prepare an unclear task for sprint planning | Reads the task and existing subtasks, asks for missing details, and proposes subtasks for confirmation. |
+| Choose what to work on next | Reads the open backlog and produces a ranked daily plan with reasons. |
+| Prepare a team status update | Selects current work, adds next steps from the saved daily plan, and drafts a status message. Slack delivery is optional. |
+| Turn meeting decisions into backlog changes | Searches existing tasks, cites supporting excerpts, and previews changes for review. |
+
+The model uses read-only tools. Reviewers can edit and approve proposals before task changes are applied. Slack supports separate confirmed sending and explicitly configured scheduled delivery. Project estimates, staffing decisions, automatic task assignment and synchronization with external issue trackers are outside scope.
 
 ## Local setup
 
@@ -54,11 +65,13 @@ flowchart LR
     Delivery --> Slack["Slack Incoming Webhook"]
 ```
 
-The browser calls REST endpoints. TanStack Query loads tasks in pages and TanStack Virtual renders a window of rows. Each AI workflow has its own module. The model has read-only tools while the server validates proposals and controls writes. The first three workflows persist run state. Notes stores its own previews. See [AGENTS.md](AGENTS.md) for a map of the code.
+The browser sends a request to a Next.js route handler, which validates the input and starts the workflow. The runner sends instructions and a tool allowlist through the LLM port. When the model requests a tool, the runner validates its arguments, reads task data, and returns the observation to the model to inform the next step. The workflow validates the final result and saves the run or preview to SQLite before returning JSON to the UI. The runner and workflow write structured events to stdout. The first three workflows persist run state. Notes stores its own previews.
+
+DevLog uses a custom TypeScript orchestrator with the OpenAI Responses API. A small, shared tool loop is enough for these workflows, and the application needs explicit control over validation, cancellation, retry budgets and resuming a versioned run after user input. The LLM port also lets tests replay provider responses while exercising the same orchestrator and SQLite storage. The team maintains the loop and tracing code as a trade-off. See [AGENTS.md](AGENTS.md) for the code map.
 
 ## AI Workspace
 
-The shared `runAgent` loop accepts a structured response or executes allowed tool calls and returns their results to the model. Each run allows up to six model calls, twelve tool calls, and 90 seconds. The server validates the schema with Zod and checks the result against the data read during the run. It allows one attempt to repair invalid output within those limits. The fields below describe model output. The HTTP API uses separate [response contracts](src/contracts/) for the UI.
+The shared `runAgent` loop accepts a structured response or executes allowed tool calls and returns their results to the model. Each execution allows up to six model turns, twelve tool calls, and 90 seconds, with a separate budget of two additional provider requests for transient failures. The server validates arguments and output with Zod and checks the result against the data read during the run. Task descriptions, answers and notes are treated as data. Tool allowlists, scope checks and confirmation protect task writes even when the input contains instructions. It allows one attempt to repair invalid output within those limits. The fields below describe model output. The HTTP API uses separate [response contracts](src/contracts/) for the UI.
 
 ### Plan my day
 
@@ -90,6 +103,73 @@ The shared `runAgent` loop accepts a structured response or executes allowed too
 - **Ambiguous matches.** Proposals that need review start unchecked. The server rejects fabricated quotes.
 
 If the API key or model is missing, new generation requests return `503 AI_NOT_CONFIGURED`. Saved data and basic task management remain available.
+
+## Example input and output
+
+The **Break down task** fixture starts with the root task **Fix session timeout**, whose description is “Keep active sessions alive; expire idle sessions after 30 minutes.” It has no subtasks. The example mirrors the [integration fixture](tests/integration/agent-observability.test.ts) and the [HTTP contracts](src/contracts/ai.ts). Run and question IDs below are illustrative.
+
+Send this input to `POST /api/ai/decompose`:
+
+```json
+{"taskId":"00000000-0000-4000-8000-000000000001"}
+```
+
+The agent returns a clarification after reading the task and its subtasks:
+
+```json
+{
+  "runId": "00000000-0000-4000-8000-000000000100",
+  "version": 1,
+  "result": {
+    "type": "needs_clarification",
+    "questions": [
+      {"id":"00000000-0000-4000-8000-000000000200","text":"Who experiences the timeout?"}
+    ]
+  }
+}
+```
+
+Send the answer to `POST /api/ai/runs/{runId}/continue` using the IDs and version from the response:
+
+```json
+{
+  "version": 1,
+  "answers": [
+    {"questionId":"00000000-0000-4000-8000-000000000200","text":"All signed-in users"}
+  ]
+}
+```
+
+Expected fixture result:
+
+```json
+{
+  "runId": "00000000-0000-4000-8000-000000000100",
+  "version": 3,
+  "result": {
+    "type": "proposal",
+    "subtasks": [
+      {
+        "title": "Reproduce expiry",
+        "description": "Record the current idle-session behavior.",
+        "priority": "high"
+      },
+      {
+        "title": "Refresh on activity",
+        "description": "Extend the session on activity.",
+        "priority": "high"
+      },
+      {
+        "title": "Test idle sessions",
+        "description": "Verify expiry after 30 minutes.",
+        "priority": "medium"
+      }
+    ]
+  }
+}
+```
+
+The UI shows the three editable items under **Proposed subtasks**. The log summarizes the decision as “Proposed 3 subtasks for user confirmation.” The task list changes when the user confirms a selection. The [trace demo](#agent-trace-and-retry-demo) runs the fixture with a temporary database. A live model can choose different clarification wording and proposals.
 
 ## Sending status updates to Slack
 
@@ -136,6 +216,18 @@ npm run verify
 
 The verification command runs ESLint, TypeScript, Vitest unit and integration tests, V8 coverage, a production build, and Playwright. The browser tests use an isolated SQLite database and a local stand-in for OpenAI. See the [recorded verification results](docs/testing/verification-results.md).
 
+### Manual verification
+
+1. Configure your own `OPENAI_API_KEY` in `.env.local` and start the app. Create a root task titled **Fix session timeout** with the description from the example above. Open the task and select **Break down task** in the AI Workspace. Answer any clarification and check that the proposal refers to the selected task.
+2. Check the terminal for both tool calls and the decision under the same `runId`. While reviewing the proposal, check that the task still has zero subtasks. Select and confirm two proposals, then reload and check that exactly two subtasks were saved.
+3. Check invalid input with the request below. Expect HTTP 400 with error code `INVALID_INPUT` before any provider request.
+
+```sh
+curl -i http://localhost:3000/api/ai/decompose \
+  -H 'Content-Type: application/json' \
+  -d '{"taskId":"invalid-id"}'
+```
+
 ### Agent trace and retry demo
 
 After `npm ci`, run the **Break down task** integration demo from the repository root. It uses test data in a temporary SQLite database and a local OpenAI Responses fixture. It requires no API key and sends no requests to OpenAI.
@@ -175,3 +267,14 @@ See [AGENTS.md](AGENTS.md) for development guidance and [AGENT_LOG.md](AGENT_LOG
 | Storage | SQLite keeps local setup simple and supports transactions. When a user confirms several subtasks, DevLog can save the entire batch in one transaction. | The database file needs persistent storage. Running multiple application instances against shared data would be a reason to revisit this choice. |
 | Application architecture | The frontend follows FSD Lite. The backend uses ports and adapters where workflows depend on external services. For example, AI workflows call the model through an LLM port, so tests can substitute a local adapter. | Ports and adapters add files and dependencies to trace. During review, the author found it difficult to follow a single AI workflow across shared files. Grouping each workflow’s prompt, tools, and validation together made it easier to follow. |
 | Meeting note analysis | The fourth workflow turns meeting decisions into proposed backlog changes. The first version accepts pasted text, TXT files, and supported Google Docs links. | Deferring Google Meet integration reduced implementation effort and allowed the team to evaluate the analysis using ordinary meeting notes. Users still need to provide the text or a document link after each meeting. |
+
+
+## Real-world usage
+
+Not in production today.
+
+- A small SaaS engineering team could prepare ambiguous backlog items for sprint planning and review proposed subtasks together.
+- A software consultancy could draft daily status updates from project tasks and review them before sharing with the team.
+- A product operations team could turn planning meeting notes into traceable backlog proposals with supporting quotes.
+
+A shared rollout would need authentication, workspace-level authorization, least-privilege access to task and document sources, managed credentials, and persistent storage with backups. Collect redacted traces centrally and alert on failed runs, latency, and repeated retries. Keep reviewer approval for backlog writes and manual Slack sends, and record who approved each change. Review privacy and retention requirements for prompts, meeting notes, and saved results, and verify that the chosen AI provider and integrations meet the organization's compliance requirements.
