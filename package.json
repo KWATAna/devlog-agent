@@ -20,7 +20,10 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
     "predev": "npm run db:migrate",
-    "prestart": "npm run db:migrate"
+    "prestart": "npm run db:migrate -- --production",
+    "test:e2e": "playwright test",
+    "pretest:e2e": "npm run build",
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:coverage && npm run test:e2e"
   },
   "dependencies": {
     "@next/env": "16.4.6",

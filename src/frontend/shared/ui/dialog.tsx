@@ -8,8 +8,12 @@ export function Dialog({title,children,onClose,busy = false}: {
   const id = useId();
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({preventScroll:true});
+    };
   },[]);
   return <dialog ref={ref} aria-labelledby={id} onCancel={event => {
     event.preventDefault();

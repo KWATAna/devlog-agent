@@ -14,7 +14,8 @@ import { updateWorkspaceUrl, useWorkspaceUrl } from './workspace-url';
 
 type Modal = {type:'new'} | {type:'edit'|'delete'|'child';task:TaskResponse};
 function selectTask(id: string | null) {
-  updateWorkspaceUrl({taskId:id,aiRunId:null});
+  const selected = new URLSearchParams(window.location.search).get('taskId');
+  if (selected !== id) updateWorkspaceUrl({taskId:id,aiRunId:null});
 }
 
 export function WorkspacePage() {

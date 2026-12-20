@@ -18,6 +18,7 @@ export default defineConfig({
       ],
       exclude: ['**/*.test.ts'],
       reporter: ['text', 'html'],
+      thresholds: {statements:80, lines:80, functions:80, branches:75},
     },
     projects: [
       {
