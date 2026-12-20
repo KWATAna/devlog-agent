@@ -1,0 +1,1 @@
+ALTER TABLE `creation_batches` ADD `response_json` text;

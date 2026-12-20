@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "ticketId": "TK-501",
-  "intent": "return",
-  "status": "eligible",
-  "reason": "within_window",
-  "policyId": "RET-2026-01",
-  "summary": "The order meets the standard return rules. A support specialist can confirm item condition and arrange the return."
-}

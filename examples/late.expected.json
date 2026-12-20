@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "ticketId": "TK-502",
-  "intent": "return",
-  "status": "ineligible",
-  "reason": "outside_window",
-  "policyId": "RET-2026-01",
-  "summary": "The ticket was received after the standard return window."
-}
