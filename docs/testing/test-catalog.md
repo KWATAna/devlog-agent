@@ -1,6 +1,6 @@
 # DevLog: каталог тестів
 
-Статус: заплановані сценарії; тестовий код ще не реалізований і не запускався.
+Каталог описує цільові сценарії. Фактичні результати запуску наведені у [verification-results.md](verification-results.md). Суміжні сценарії можуть бути в одному тесті або в спільному файлі.
 
 Орієнтир: **35 unit / 10 integration / 5 E2E = 70% / 20% / 10%**. Рахуємо поведінкові сценарії, не кількість expect(), не coverage і не час. Параметризовані перевірки дозволені. Нові дефекти отримують регресійні тести без штучного підтримання точного відсотка.
 
@@ -56,7 +56,7 @@ Each test owns an isolated temporary file DB, real migrations, and a close/clean
 |---|---|---|
 | I01 | tests/integration/migrations.test.ts — migrations_are_repeatable | empty file → migrate twice → expected tables once; PRAGMA foreign_keys=1; close/reopen succeeds |
 | I02 | tests/integration/tasks.repository.test.ts — persists_crud_after_reopen | create/edit via repository, close/reopen, same title/status; delete persists after next reopen |
-| I03 | той самий — filter_sort_and_children | fixtures A–D + child; root list excludes child, detail includes child; priority desc A,B,D,C; todo only B,C; date asc D,A,B,C; reverse direction and ties verified. Task5 extension:101 unfinished roots → agent query returns100, total101 |
+| I03 | той самий — filter_sort_and_children | fixtures A–D + child; root list excludes child, detail includes child; priority desc B,A,D,C; todo only B,C; date asc D,A,B,C; reverse direction and ties verified. Task5 extension:101 unfinished roots → agent query returns100, total101 |
 | I04 | tests/integration/subtask-batches.test.ts — atomic_batch_rollback | force failure after first child insert; `expect(children).toHaveLength(0)` and no creation_batches row; foreign-key-invalid insert rejected |
 | I05 | tests/integration/tasks.http.test.ts — request_and_error_boundary | real Request malformed JSON→400, invalid enum→400, missing ID→404, unexpected repo error→500 safe body; no stack/provider key |
 | I06 | той самий — real_crud_and_cascade | POST201, GET200, PATCH200, children POST201, parent DELETE204; children absent; invalid root/child parent operation rejected |
@@ -81,7 +81,7 @@ Playwright uses built Next.js app on loopback ports. Four scenarios use real Ope
 
 Після реалізації: `npm run test:unit`, `npm run test:integration`, `npm run test:e2e`, `npm run test:coverage`. Unit тести co-located, integration/E2E у tests/. Vitest projects розділяють Node і jsdom. V8 coverage включає contracts, domain, application; орієнтир ≥80% statements/lines/functions і ≥75% branches. Generated migrations, config, framework wrappers, external SDK, fixtures, styles не додаються в denominator. Coverage — окремий показник від 70/20/10.
 
-Після scaffold execution агент перевіряє фактичний список test scripts у package.json. Таблиця є каталогом майбутніх сценаріїв, а не твердженням про готові 50 test cases.
+Команди наведено в README. Фактичну кількість тестів отримуємо зі звітів Vitest і Playwright.
 
 ## Ручні перевірки
 

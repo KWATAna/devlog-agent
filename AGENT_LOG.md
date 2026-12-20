@@ -25,3 +25,5 @@ Codex using GPT-6.2 Sol implemented the server and generated the Next.js workspa
 During implementation, Drizzle Kit initially failed to load the default import from `@next/env`. Codex changed the Drizzle configuration to a namespace import and verified migration generation. Codex also corrected an inconsistency in the planned priority-order example. Equal priorities use newest first, which places fixture B before A.
 
 The author still needs to record their own observed agent mistakes and manual corrections after reviewing and working with the project. The corrections above were made by Codex.
+
+Playwright exposed a keyboard issue: closing the new task dialog with Escape did not restore focus to its opener. Codex restored focus in the dialog cleanup and verified the behavior in Chromium. A separate GPT-6.2 Sol review caught another issue: replaying a confirmed subtask batch could fail after an ordinary child deletion. Codex added response snapshots and tested replay with separate processes and after editing or deleting children. These are agent findings and fixes.
