@@ -4,6 +4,7 @@ import type { TasksService } from '@/server/modules/tasks/application/tasks.serv
 import type { Task } from '@/server/modules/tasks/domain/task';
 import { titleKey } from '@/server/modules/tasks/domain/task.rules';
 import { modelSchema, parseOutput } from '../shared/model-output';
+import type { AgentTrace } from '../../agent-trace';
 import { InvalidAgentOutput, runAgent } from '../../agent-runner';
 import type { ExecutableTool, LlmPort } from '../../ports/llm.port';
 import type { NoteSuggestion } from './ports';
@@ -111,15 +112,16 @@ async function completionNeedsReview(tasks: NotesTaskContext, task: Task) {
   return children.total > children.tasks.length || children.tasks.some(child => child.status !== 'done');
 }
 
-export async function analyzeNotes({llm,tasks,text,signal}: {
+export async function analyzeNotes({llm,tasks,text,signal,trace}: {
   llm: LlmPort;
   tasks: NotesTaskContext;
   text: string;
   signal?: AbortSignal;
+  trace?: AgentTrace;
 }): Promise<NoteSuggestion[]> {
   const observed = new Map<string, Task>();
   const result = await runAgent({
-    llm, signal, instructions, userInput:JSON.stringify({notes:text}),
+    llm, signal, trace, instructions, userInput:JSON.stringify({notes:text}),
     tools:[searchTool(tasks,observed)], outputSchema:modelSchema(output),
     async validateFinal(value) {
       const suggestions = new Map<string, NoteSuggestion>();

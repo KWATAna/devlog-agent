@@ -31,9 +31,9 @@ export function createPlanMyDay({tasks,runs,clock,llmFactory,lifecycle}: {
     async prioritize(signal?: AbortSignal) {
       const llm = llmFactory();
       const run = await start('prioritize',null,null);
-      return execute(run,async () => {
+      return execute(run,async trace => {
         const {value} = await runAgent({
-          llm,signal,userInput:'Plan my day using my unfinished tasks.',instructions:prioritizeInstructions,
+          llm,signal,trace,userInput:'Plan my day using my unfinished tasks.',instructions:prioritizeInstructions,
           outputSchema:modelSchema(prioritizationOutput),tools:prioritizationTools(tasks,clock.now()),
           async validateFinal(output,observations): Promise<Prioritization> {
             const list = successfulRead(observations,'listTasks');
@@ -56,7 +56,7 @@ export function createPlanMyDay({tasks,runs,clock,llmFactory,lifecycle}: {
         });
         await transition(run,{status:'completed',result:value});
         return {runId:run.id,...value};
-      });
+      },result => ({status:'completed',summary:`Saved a plan with ${result.recommendations.length} task recommendation(s).`}));
     },
   };
 }

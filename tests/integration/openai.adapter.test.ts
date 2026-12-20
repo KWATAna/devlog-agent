@@ -28,7 +28,8 @@ test('I07 the official SDK sends tool schemas and replays function and reasoning
 });
 test('I08 maps HTTP failure, refusal and incomplete responses without retries', async () => {
   for (const [fixture,code] of [
-    [{http:503},'AI_PROVIDER'],
+    [{http:401},'AI_PROVIDER'],
+    [{http:429,error:{code:'insufficient_quota',message:'private billing text'}},'AI_PROVIDER'],
     [{output:[{type:'message',role:'assistant',content:[{type:'refusal',refusal:'private provider text'}]}]},'AI_REFUSAL'],
     [{status:'incomplete'},'AI_INCOMPLETE'],
   ] as const) {
@@ -36,6 +37,22 @@ test('I08 maps HTTP failure, refusal and incomplete responses without retries', 
     try {
       const adapter = createOpenAiAdapter({apiKey:'fixture',model:'fixture',baseURL:stub.baseURL});
       await expect(adapter.next(input)).rejects.toMatchObject({code});
+      expect(stub.requests).toHaveLength(1);
+    } finally { await stub.stop(); }
+  }
+});
+
+test('the adapter reports retryable failures and Retry-After without retrying internally', async () => {
+  const cases: {http:number;headers?:Record<string,string>;reason:string;retryAfterMs?:number}[] = [
+    {http:408,reason:'timeout'},
+    {http:429,headers:{'Retry-After':'2'},reason:'rate_limit',retryAfterMs:2000},
+    {http:503,headers:{'retry-after-ms':'350'},reason:'server',retryAfterMs:350},
+  ];
+  for (const {reason,retryAfterMs,...response} of cases) {
+    const stub = await startOpenAiStub(() => response);
+    try {
+      const adapter = createOpenAiAdapter({apiKey:'fixture',model:'fixture',baseURL:stub.baseURL});
+      await expect(adapter.next(input)).rejects.toMatchObject({code:'AI_PROVIDER',reason,retryAfterMs});
       expect(stub.requests).toHaveLength(1);
     } finally { await stub.stop(); }
   }

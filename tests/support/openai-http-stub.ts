@@ -9,7 +9,14 @@ export function finalMessage(value: unknown) {
   return {type:'message',id:'msg_final',role:'assistant',status:'completed',
     content:[{type:'output_text',text:JSON.stringify(value),annotations:[]}]};
 }
-export async function startOpenAiStub(respond: (input: Input) => {output?: unknown[]; status?: string; http?: number}) {
+type FixtureResponse = {
+  output?: unknown[];
+  status?: string;
+  http?: number;
+  headers?: Record<string,string>;
+  error?: {code:string;message?:string};
+};
+export async function startOpenAiStub(respond: (input: Input) => FixtureResponse) {
   const requests: Input[] = [];
   const server = createServer(async (request,response) => {
     try {
@@ -21,10 +28,11 @@ export async function startOpenAiStub(respond: (input: Input) => {output?: unkno
       for await (const chunk of request) chunks.push(chunk);
       const input = JSON.parse(Buffer.concat(chunks).toString()) as Input;
       requests.push(input);
-      const {output = [],status = 'completed',http = 200} = respond(input);
-      response.writeHead(http,{'Content-Type':'application/json'}).end(JSON.stringify({
+      const {output = [],status = 'completed',http = 200,headers,error} = respond(input);
+      const body = error ? {error} : {
         id:'resp_'+requests.length,object:'response',created_at:0,model:input.model,status,output,
-      }));
+      };
+      response.writeHead(http,{'Content-Type':'application/json',...headers}).end(JSON.stringify(body));
     } catch { response.writeHead(500).end(); }
   });
   await new Promise<void>(resolve => server.listen(0,'127.0.0.1',resolve));

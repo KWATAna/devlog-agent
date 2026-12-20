@@ -1,15 +1,17 @@
 import { AppError } from '@/server/core/errors';
 import type { Clock, IdGenerator } from '@/server/core/runtime';
 import type { AgentRun } from '../domain/agent-run';
+import { traceAgentRun, type AgentDecision, type AgentTrace, type AgentTraceWriter } from './agent-trace';
 import { AGENT_TIMEOUT_MS } from './agent-runner';
 import type { RunPatch, RunRepository } from './ports/run-repository.port';
 
 export const runConflict = () => new AppError('RUN_CONFLICT','This run has changed. Reload it or start again.');
 
-export function createRunLifecycle({runs,clock,idGenerator}: {
+export function createRunLifecycle({runs,clock,idGenerator,writeTrace}: {
   runs: RunRepository;
   clock: Clock;
   idGenerator: IdGenerator;
+  writeTrace?: AgentTraceWriter;
 }) {
   async function start(kind: AgentRun['kind'], taskId: string | null, taskUpdatedAt: Date | null) {
     const now = clock.now();
@@ -28,15 +30,17 @@ export function createRunLifecycle({runs,clock,idGenerator}: {
     if (!changed) throw runConflict();
     return changed;
   }
-  async function execute<T>(run: AgentRun, operation: () => Promise<T>) {
-    try { return await operation(); }
-    catch (error) {
-      await runs.transition(run,{
-        status:'failed',updatedAt:clock.now(),providerState:null,result:null,
-        errorCode:error instanceof AppError ? error.code : 'INTERNAL_ERROR',
-      });
-      throw error;
-    }
+  function execute<T>(run: AgentRun, operation: (trace: AgentTrace) => Promise<T>, summarize: (result: T) => AgentDecision) {
+    return traceAgentRun({runId:run.id,workflow:run.kind,version:run.version},writeTrace,async trace => {
+      try { return await operation(trace); }
+      catch (error) {
+        await runs.transition(run,{
+          status:'failed',updatedAt:clock.now(),providerState:null,result:null,
+          errorCode:error instanceof AppError ? error.code : 'INTERNAL_ERROR',
+        });
+        throw error;
+      }
+    },summarize);
   }
 
   async function getRun(id: string) {

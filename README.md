@@ -136,6 +136,30 @@ npm run verify
 
 The verification command runs ESLint, TypeScript, Vitest unit and integration tests, V8 coverage, a production build, and Playwright. The browser tests use an isolated SQLite database and a local stand-in for OpenAI. See the [recorded verification results](docs/testing/verification-results.md).
 
+### Agent trace and retry demo
+
+After `npm ci`, run the **Break down task** integration demo from the repository root. It uses test data in a temporary SQLite database and a local OpenAI Responses fixture. It requires no API key and sends no requests to OpenAI.
+
+```sh
+DEVLOG_TRACE_DEMO=1 npm run test:integration -- tests/integration/agent-observability.test.ts -t "traces a resumed breakdown" --disableConsoleIntercept
+```
+
+The fixture starts with a task about session timeout. After `getTask` and `getSubtasks` return, the provider fails once with HTTP 503. The agent retries the model request with the same tool results. The fixture then asks who is affected. After the answer, the agent reads the task again and saves a proposal of three subtasks for user confirmation. The test checks that no subtasks have been created.
+
+Selected fields from the JSON Lines trace. The start, tools, retry and decisions share one `runId` across both requests.
+
+```jsonl
+{"event":"agent.tool","round":1,"tool":"getTask","status":"ok"}
+{"event":"agent.tool","round":1,"tool":"getSubtasks","status":"ok","resultCount":0}
+{"event":"agent.retry","round":2,"retry":1,"delayMs":250,"reason":"server"}
+{"event":"agent.decision","status":"awaiting_input","summary":"Asked 1 clarification question(s)."}
+{"event":"agent.decision","status":"completed","summary":"Proposed 3 subtasks for user confirmation."}
+```
+
+For a live run, set your own `OPENAI_API_KEY` in `.env.local`, run `npm run dev`, and select **Break down task** in the AI Workspace. The server writes the JSON Lines trace to stdout. Records include the workflow, run ID, time, outcome, and, where applicable, tool name, duration, error code or result count. Logs omit prompts, task content, notes, tool argument values, credentials and provider response bodies.
+
+The agent permits two additional provider requests per execution, including an execution resumed after clarification. Retries use 250 ms and 500 ms backoff and honor longer `Retry-After` delays when they fit within the 90-second deadline. Network failures, timeouts, temporary rate limits and server failures are retryable. Authentication and quota failures and model refusals end the execution. Schema repair has its own limit of one attempt.
+
 ## Limitations and future work
 
 A shared instance needs persistent storage for SQLite and access control at the host or proxy. DevLog is designed for local use and has no built-in accounts or per-user data isolation. AI context is bounded by each workflow's selection and execution limits. Review suggested task changes before applying them and messages before sending them manually.

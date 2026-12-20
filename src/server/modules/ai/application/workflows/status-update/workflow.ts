@@ -63,9 +63,9 @@ export function createStatusUpdate({tasks,runs,clock,llmFactory,lifecycle}: {
     async statusUpdate(signal?: AbortSignal): Promise<StatusDraft> {
       const llm = llmFactory();
       const run = await start('status-update',null,null);
-      const saved = await execute(run,async () => {
+      const {saved} = await execute(run,async trace => {
         const {value} = await runAgent({
-          llm,signal,userInput:'Select tasks for a short team status update.',instructions:statusInstructions,
+          llm,signal,trace,userInput:'Select tasks for a short team status update.',instructions:statusInstructions,
           tools:statusTools(tasks),outputSchema:modelSchema(statusOutput),
           async validateFinal(output,observations): Promise<StatusSnapshot> {
             const context = successfulRead(observations,'readStatusContext');
@@ -76,8 +76,9 @@ export function createStatusUpdate({tasks,runs,clock,llmFactory,lifecycle}: {
             };
           },
         });
-        return transition(run,{status:'completed',result:value});
-      });
+        const saved = await transition(run,{status:'completed',result:value});
+        return {saved,count:value.done.length + value.inProgress.length};
+      },({count}) => ({status:'completed',summary:`Saved a status draft with ${count} selected task(s).`}));
       return statusResponse(saved);
     },
   };

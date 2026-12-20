@@ -36,9 +36,9 @@ export function createBreakDownTask({tasks,llmFactory,lifecycle,idGenerator}: {
 
   async function breakdown(run: AgentRun, llm: LlmPort, userInput: string, signal?: AbortSignal) {
     const taskId = run.taskId!;
-    return execute(run,async () => {
+    return execute(run,async trace => {
       const {value,providerState} = await runAgent({
-        llm,userInput,signal,providerState:run.providerState,instructions:decomposeInstructions,
+        llm,userInput,signal,trace,providerState:run.providerState,instructions:decomposeInstructions,
         outputSchema:modelSchema(decompositionOutput),tools:decompositionTools(tasks,taskId),
         async validateFinal(output,observations): Promise<Decomposition> {
           successfulRead(observations,'getTask');
@@ -67,7 +67,9 @@ export function createBreakDownTask({tasks,llmFactory,lifecycle,idGenerator}: {
         context:{rounds:run.context.rounds + Number(awaiting)},
       });
       return {runId:saved.id,version:saved.version,result:value};
-    });
+    },({result}) => result.type === 'needs_clarification'
+      ? {status:'awaiting_input',summary:`Asked ${result.questions.length} clarification question(s).`}
+      : {status:'completed',summary:`Proposed ${result.subtasks.length} subtasks for user confirmation.`});
   }
 
   return {

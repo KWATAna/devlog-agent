@@ -1,3 +1,5 @@
+import { AppError } from '@/server/core/errors';
+
 export type JsonValue = null | boolean | number | string | JsonValue[] | {[key: string]: JsonValue};
 export interface ToolDefinition {
   name: string;
@@ -26,4 +28,10 @@ export type LlmTurn =
   | {kind:'final';value:unknown;providerState:JsonValue};
 export interface LlmPort {
   next(input: LlmInput): Promise<LlmTurn>;
+}
+
+export class TransientProviderError extends AppError {
+  constructor(public readonly reason: 'connection' | 'timeout' | 'rate_limit' | 'server', public readonly retryAfterMs?: number) {
+    super('AI_PROVIDER','The AI provider could not complete the request. Try again.');
+  }
 }

@@ -8,6 +8,7 @@ import { createSlackWebhook } from './modules/ai/infrastructure/slack-webhook';
 import { createSlackDeliveryRepository } from './modules/ai/infrastructure/drizzle-slack-delivery.repository';
 import { createSlackHandlers } from './http/slack.handlers';
 import { createAiHandlers } from './http/ai.handlers';
+import { writeAgentTrace } from './modules/ai/application/agent-trace';
 import { createAiService } from './modules/ai/application/ai.service';
 import { createRunRepository } from './modules/ai/infrastructure/drizzle-run.repository';
 import { createOpenAiAdapter } from './modules/ai/infrastructure/openai.adapter';
@@ -39,7 +40,7 @@ function makeAiService() {
   const {tasks,database} = getCoreServices();
   return createAiService({
     tasks,runs:createRunRepository(database),clock:systemClock,idGenerator:uuidGenerator,
-    llmFactory:makeLlm,
+    llmFactory:makeLlm,writeTrace:writeAgentTrace,
   });
 }
 
@@ -64,6 +65,6 @@ export function getSlackHandlers() {
 export function getNotesService() {
   const {database,tasks} = getCoreServices();
   return createNotesWorkflow({
-    tasks,repository:createNotesRepository(database),llmFactory:makeLlm,importSource:importGoogleDoc,
+    tasks,repository:createNotesRepository(database),llmFactory:makeLlm,writeTrace:writeAgentTrace,importSource:importGoogleDoc,
   });
 }
