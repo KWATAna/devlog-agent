@@ -1,3 +1,5 @@
+import { fork, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -67,14 +69,56 @@ test('I04 a mid-batch failure rolls back children and the request key', async ()
   expect(handle.sqlite.prepare('SELECT count(*) FROM creation_batches').pluck().get()).toBe(0);
   await expect(repo.insert(task({id:randomUUID(),parentId:randomUUID()}))).rejects.toThrow();
 });
-test('I10 replays from a separate connection, rejects changed payloads and cascades', async () => {
+async function concurrentBatches() {
+  const workers = [0,1].map(() => fork(new URL('../support/batch-worker.ts',import.meta.url),[join(folder,'test.sqlite')],{
+    execArgv:['--import','tsx'],stdio:['ignore','ignore','inherit','ipc'],
+  }));
+  const signal = AbortSignal.timeout(4500);
+  async function receive(worker: ChildProcess,event: string) {
+    const [message] = await once(worker,'message',{signal});
+    expect(message).toMatchObject({event});
+    return message;
+  }
+  try {
+    await Promise.all(workers.map(worker => receive(worker,'ready')));
+    handle.sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      await Promise.all(workers.map(async worker => {
+        const attempting = receive(worker,'attempting');
+        worker.send({create:true});
+        await attempting;
+      }));
+      const completed = workers.map(worker => receive(worker,'result'));
+      // Both processes have entered the operation while this connection owns the write lock.
+      handle.sqlite.exec('COMMIT');
+      return await Promise.all(completed);
+    } finally {
+      if (handle.sqlite.inTransaction) handle.sqlite.exec('ROLLBACK');
+    }
+  } finally {
+    for (const worker of workers) {
+      if (worker.exitCode === null && worker.signalCode === null) worker.kill();
+    }
+  }
+}
+
+test('I10 concurrent writers return the original result and reject changed payloads', async () => {
   await repo.insert(TASK_A);
   const second = openDatabase(join(folder,'test.sqlite'));
   try {
     const other = createTaskRepository(second);
-    const [first,replay] = await Promise.all([repo.createSubtasksOnce(batch()), other.createSubtasksOnce(batch())]);
-    expect(replay).toEqual({replayed:true,tasks:first.tasks});
+    const outcomes = (await concurrentBatches()).map(message => message.result);
+    expect(outcomes.map(result => result.replayed).sort()).toEqual([false,true]);
+    expect(outcomes[0].tasks).toEqual(outcomes[1].tasks);
+    const first = await repo.createSubtasksOnce(batch());
+    expect(JSON.parse(JSON.stringify(first.tasks))).toEqual(outcomes[0].tasks);
     expect(await repo.listChildren(TASK_A.id)).toHaveLength(3);
+    await repo.update(first.tasks[0].id,{title:'Edited after confirmation'},NOW);
+    await repo.remove(first.tasks[1].id);
+    expect(await other.createSubtasksOnce(batch())).toEqual(first);
+    expect(await repo.findById(first.tasks[0].id)).toMatchObject({title:'Edited after confirmation'});
+    expect(await repo.findById(first.tasks[1].id)).toBeNull();
+    expect(await repo.listChildren(TASK_A.id)).toHaveLength(2);
     await expect(other.createSubtasksOnce({...batch(),payloadHash:'b'})).rejects.toMatchObject({code:'IDEMPOTENCY_CONFLICT'});
     await repo.remove(TASK_A.id);
     expect(await other.listChildren(TASK_A.id)).toEqual([]);

@@ -25,7 +25,7 @@ export function Proposal({drafts,onConfirm,onCancel,saving = false}: {
             </span>
           </label>
           <button className="button compact" type="button" disabled={saving}
-            aria-label={editing ? 'Finish editing '+draft.title : 'Edit '+draft.title}
+            aria-label={editing ? 'Done editing '+draft.title : 'Edit '+draft.title}
             onClick={() => patch(index,{editing:!editing})}>{editing ? 'Done' : 'Edit'}</button>
         </div>
         {editing && <div className="form draft-editor">

@@ -59,6 +59,15 @@ export function createTaskRepository({db}: DatabaseHandle): TaskRepository {
           if (batch.parentId !== parentId || batch.payloadHash !== payloadHash) {
             throw new AppError('IDEMPOTENCY_CONFLICT','This request ID has already been used.');
           }
+          if (batch.response) {
+            return {
+              tasks:batch.response.map(row => ({
+                ...row,createdAt:new Date(row.createdAt),updatedAt:new Date(row.updatedAt),
+              })),
+              replayed:true,
+            };
+          }
+          // Batches from the first schema have IDs but no stored response.
           const saved = batch.childIds.map(id => tx.select().from(tasks).where(eq(tasks.id,id)).get());
           if (saved.some(row => row === undefined)) {
             throw new AppError('IDEMPOTENCY_CONFLICT','A subtask from this request was deleted.');
@@ -78,6 +87,9 @@ export function createTaskRepository({db}: DatabaseHandle): TaskRepository {
         });
         tx.insert(creationBatches).values({
           requestId,parentId,payloadHash,childIds:inserted.map(row => row.id),createdAt:inserted[0].createdAt,
+          response:inserted.map(row => ({
+            ...row,createdAt:row.createdAt.getTime(),updatedAt:row.updatedAt.getTime(),
+          })),
         }).run();
         return {tasks:inserted,replayed:false};
       }, {behavior:'immediate'});
