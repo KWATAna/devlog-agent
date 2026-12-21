@@ -67,7 +67,17 @@ flowchart LR
 
 The browser sends a request to a Next.js route handler, which validates the input and starts the workflow. The runner sends instructions and a tool allowlist through the LLM port. When the model requests a tool, the runner validates its arguments, reads task data, and returns the observation to the model to inform the next step. The workflow validates the final result and saves the run or preview to SQLite before returning JSON to the UI. The runner and workflow write structured events to stdout. The first three workflows persist run state. Notes stores its own previews.
 
-DevLog uses a custom TypeScript orchestrator with the OpenAI Responses API. A small, shared tool loop is enough for these workflows, and the application needs explicit control over validation, cancellation, retry budgets and resuming a versioned run after user input. The LLM port also lets tests replay provider responses while exercising the same orchestrator and SQLite storage. The team maintains the loop and tracing code as a trade-off. See [AGENTS.md](AGENTS.md) for the code map.
+### Orchestrator choice
+
+DevLog uses a [custom TypeScript runner](src/server/modules/ai/application/agent-runner.ts) with the OpenAI Responses API through the OpenAI JavaScript client. The workflows share a bounded loop that sends tool results back to the model and validates the final output. The breakdown workflow also needs to pause for a user answer and resume the same versioned SQLite run. The custom runner keeps the tool policy, cancellation, and retry budget explicit. The LLM port lets tests replay provider responses through the same orchestrator and persistence code.
+
+| Option | Fit for DevLog |
+| --- | --- |
+| Custom runner with the Responses API | Chosen for the shared tool loop and the existing SQLite workflow state. The application owns the retry, cancellation, and tracing code. |
+| OpenAI Agents SDK | Provides a managed agent loop and built-in tracing. It would reduce maintenance of the general-purpose loop. DevLog would still need to integrate its version checks, stored run state, and user-confirmed writes. [Agents SDK documentation](https://openai.github.io/openai-agents-js/) |
+| LangGraph | Provides explicit graph state and durable execution. Its checkpoints would be useful if workflows grew to include several independent branches or needed to resume across multiple services. DevLog's current flows fit a shared loop and a small set of persisted run states. [LangGraph overview](https://docs.langchain.com/oss/javascript/langgraph/overview) |
+
+See [AGENTS.md](AGENTS.md) for the code map.
 
 ## AI Workspace
 
@@ -264,6 +274,7 @@ See [AGENTS.md](AGENTS.md) for development guidance and [AGENT_LOG.md](AGENT_LOG
 
 | Topic | Decision | Trade-offs |
 | --- | --- | --- |
+| Agent orchestration | A shared TypeScript loop with the Responses API. | DevLog maintains retries and tracing. See the [comparison with Agents SDK and LangGraph](#orchestrator-choice). |
 | Storage | SQLite keeps local setup simple and supports transactions. When a user confirms several subtasks, DevLog can save the entire batch in one transaction. | The database file needs persistent storage. Running multiple application instances against shared data would be a reason to revisit this choice. |
 | Application architecture | The frontend follows FSD Lite. The backend uses ports and adapters where workflows depend on external services. For example, AI workflows call the model through an LLM port, so tests can substitute a local adapter. | Ports and adapters add files and dependencies to trace. During review, the author found it difficult to follow a single AI workflow across shared files. Grouping each workflow’s prompt, tools, and validation together made it easier to follow. |
 | Meeting note analysis | The fourth workflow turns meeting decisions into proposed backlog changes. The first version accepts pasted text, TXT files, and supported Google Docs links. | Deferring Google Meet integration reduced implementation effort and allowed the team to evaluate the analysis using ordinary meeting notes. Users still need to provide the text or a document link after each meeting. |
